@@ -219,13 +219,18 @@ export default function DashboardProducts() {
       ? Number(form.categoryId)
       : (categories && categories.length > 0 ? Number(categories[0].id) : 1);
 
+    const allImages = Array.from(
+      new Set([form.imageUrl, ...(form.images || [])].filter((img): img is string => Boolean(img && img.trim() && !img.startsWith("data:"))))
+    );
+
     const sanitizedForm = {
       ...form,
       name: form.name.trim(),
       price: typeof form.price === "number" ? form.price : (Number(form.price) || 0),
       mrp: form.mrp !== undefined && form.mrp !== null && String(form.mrp) !== "" ? Number(form.mrp) : undefined,
       stock: parseInt(String(form.stock), 10) || 0,
-      imageUrl: form.imageUrl || "",
+      imageUrl: allImages[0] || "",
+      images: allImages,
       description: form.description || "",
       categoryId: finalCatId,
       additionalCategoryIds: (form.additionalCategoryIds || []).map(Number),
@@ -250,16 +255,38 @@ export default function DashboardProducts() {
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, isMain: boolean = true) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
     if (isMain) setUploadingMain(true); else setUploadingExtra(true);
     try {
-      const publicUrl = await uploadImageToStorage(file);
-      if (isMain) { setForm(prev => ({ ...prev, imageUrl: publicUrl })); toast({ title: "✅ Main image uploaded" }); }
-      else { setForm(prev => ({ ...prev, images: [...(prev.images || []), publicUrl] })); toast({ title: "✅ Extra image uploaded" }); }
+      const uploadedUrls = await Promise.all(files.map((file) => uploadImageToStorage(file)));
+      if (isMain) {
+        const [mainUrl, ...extraUrls] = uploadedUrls;
+        setForm((prev) => {
+          const existingExtras = (prev.images || []).filter((img) => img && img !== prev.imageUrl && img !== mainUrl);
+          return {
+            ...prev,
+            imageUrl: mainUrl,
+            images: Array.from(new Set([mainUrl, ...extraUrls, ...existingExtras])),
+          };
+        });
+        toast({ title: uploadedUrls.length > 1 ? `✅ ${uploadedUrls.length} images uploaded` : "✅ Main image uploaded" });
+      } else {
+        setForm((prev) => {
+          const nextMain = prev.imageUrl || uploadedUrls[0] || "";
+          const combined = Array.from(new Set([nextMain, ...(prev.images || []), ...uploadedUrls].filter(Boolean)));
+          return {
+            ...prev,
+            imageUrl: nextMain,
+            images: combined,
+          };
+        });
+        toast({ title: uploadedUrls.length > 1 ? `✅ ${uploadedUrls.length} gallery images uploaded` : "✅ Gallery image uploaded" });
+      }
     } catch (err: any) {
       toast({ title: "Image upload failed", description: err?.message, variant: "destructive" });
     } finally {
+      e.target.value = "";
       if (isMain) setUploadingMain(false); else setUploadingExtra(false);
     }
   };
@@ -612,8 +639,10 @@ export default function DashboardProducts() {
                   <div className="p-3 bg-stone-50/70 rounded-xl border border-stone-100 space-y-2">
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                       <div className="space-y-0.5">
-                        <Label className="text-xs font-semibold text-stone-800">Product Images</Label>
-                        <p className="text-[10px] text-muted-foreground">Upload main showcase picture and gallery shots</p>
+                        <Label className="text-xs font-semibold text-stone-800">
+                          Product Images ({Array.from(new Set([form.imageUrl, ...(form.images || [])].filter(Boolean))).length})
+                        </Label>
+                        <p className="text-[10px] text-muted-foreground">Upload main showcase picture and multiple gallery shots</p>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -630,7 +659,7 @@ export default function DashboardProducts() {
                           {uploadingMain ? "Uploading..." : form.imageUrl ? "Change Main" : "Upload Main"}
                         </Button>
 
-                        <input type="file" id="gallery-image-input" className="hidden" accept="image/*" onChange={(e) => handleImageUpload(e, false)} />
+                        <input type="file" id="gallery-image-input" multiple className="hidden" accept="image/*" onChange={(e) => handleImageUpload(e, false)} />
                         <Button
                           type="button"
                           size="sm"
@@ -640,7 +669,7 @@ export default function DashboardProducts() {
                           className="h-7 px-2.5 rounded-md text-[11px] gap-1.5 border-stone-300 hover:bg-white"
                         >
                           {uploadingExtra ? <span className="animate-spin text-xs">⌛</span> : <Plus size={12} />}
-                          Add Gallery Image
+                          {uploadingExtra ? "Uploading..." : "Add Gallery Images"}
                         </Button>
                       </div>
                     </div>
@@ -655,7 +684,10 @@ export default function DashboardProducts() {
                           </span>
                           <button
                             type="button"
-                            onClick={() => setForm({ ...form, imageUrl: "" })}
+                            onClick={() => {
+                              const remaining = (form.images || []).filter((img) => img && img !== form.imageUrl);
+                              setForm({ ...form, imageUrl: remaining[0] || "", images: remaining });
+                            }}
                             className="absolute top-1 right-1 w-4 h-4 bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                             title="Remove main image"
                           >
@@ -664,14 +696,13 @@ export default function DashboardProducts() {
                         </div>
                       )}
 
-                      {(form.images || [])
-                        .filter((img) => img && !img.startsWith("data:") && img !== form.imageUrl)
+                      {Array.from(new Set((form.images || []).filter((img) => img && !img.startsWith("data:") && img !== form.imageUrl)))
                         .map((img, idx) => (
-                          <div key={idx} className="relative group w-14 h-14 rounded-lg overflow-hidden border border-stone-200 shrink-0 shadow-xs">
-                            <img src={img} alt={`Gallery ${idx}`} className="w-full h-full object-cover" />
+                          <div key={img} className="relative group w-14 h-14 rounded-lg overflow-hidden border border-stone-200 shrink-0 shadow-xs">
+                            <img src={img} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
                             <button
                               type="button"
-                              onClick={() => setForm({ ...form, images: form.images?.filter((_, i) => i !== idx) })}
+                              onClick={() => setForm({ ...form, images: (form.images || []).filter((item) => item !== img) })}
                               className="absolute top-1 right-1 w-4 h-4 bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                               title="Remove image"
                             >

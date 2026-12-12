@@ -231,18 +231,64 @@ async function getProductsData() {
 }
 
 // --- Mappings between Local CamelCase and Supabase snake_case ---
+function parseProductImages(rawImageUrl, rawImages) {
+  const fromArray = Array.isArray(rawImages)
+    ? rawImages.filter(u => typeof u === 'string' && u.trim().length > 0)
+    : [];
+  if (fromArray.length > 0) {
+    const unique = Array.from(new Set(fromArray.map(u => u.trim())));
+    return { imageUrl: unique[0], images: unique };
+  }
+  if (typeof rawImageUrl === 'string') {
+    const trimmed = rawImageUrl.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          const unique = Array.from(
+            new Set(parsed.filter(u => typeof u === 'string' && u.trim().length > 0).map(u => u.trim()))
+          );
+          if (unique.length > 0) {
+            return { imageUrl: unique[0], images: unique };
+          }
+        }
+      } catch {}
+    }
+    if (trimmed) {
+      return { imageUrl: trimmed, images: [trimmed] };
+    }
+  }
+  return { imageUrl: '', images: [] };
+}
+
+function serializeProductImages(imageUrl, images) {
+  const list = [];
+  if (typeof imageUrl === 'string' && imageUrl.trim()) list.push(imageUrl.trim());
+  if (Array.isArray(images)) {
+    for (const img of images) {
+      if (typeof img === 'string' && img.trim()) list.push(img.trim());
+    }
+  }
+  const unique = Array.from(new Set(list));
+  if (unique.length === 0) return '';
+  if (unique.length === 1) return unique[0];
+  return JSON.stringify(unique);
+}
+
 function mapProductFromDb(p) {
   if (!p) return null;
   const additionalIds = p.additional_category_ids
     ? (Array.isArray(p.additional_category_ids) ? p.additional_category_ids : JSON.parse(p.additional_category_ids))
     : [];
+  const parsedImgs = parseProductImages(p.image_url, p.images);
   return {
     id: Number(p.id),
     name: p.name,
     description: p.description,
     price: Number(p.price),
     mrp: p.mrp ? Number(p.mrp) : undefined,
-    imageUrl: p.image_url,
+    imageUrl: parsedImgs.imageUrl,
+    images: parsedImgs.images,
     categoryId: Number(p.category_id),
     categoryName: p.category_name,
     additionalCategoryIds: additionalIds.map(Number),
@@ -264,7 +310,9 @@ function mapProductToDb(p) {
   if (p.description !== undefined) mapped.description = p.description;
   if (p.price !== undefined) mapped.price = p.price;
   if (p.mrp !== undefined) mapped.mrp = p.mrp;
-  if (p.imageUrl !== undefined) mapped.image_url = p.imageUrl;
+  if (p.imageUrl !== undefined || p.images !== undefined) {
+    mapped.image_url = serializeProductImages(p.imageUrl, p.images);
+  }
   if (p.categoryId !== undefined) mapped.category_id = p.categoryId;
   if (p.categoryName !== undefined) mapped.category_name = p.categoryName;
   if (p.additionalCategoryIds !== undefined) mapped.additional_category_ids = JSON.stringify(p.additionalCategoryIds || []);

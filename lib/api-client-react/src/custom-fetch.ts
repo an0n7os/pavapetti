@@ -757,6 +757,50 @@ async function handleFetchError(res: Response, prefix: string): Promise<never> {
 const DEFAULT_SUPABASE_URL = "https://rtjgsjkptshythmfmqoq.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ0amdzamtwdHNoeXRobWZtcW9xIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyNjMzMTksImV4cCI6MjA5NjgzOTMxOX0.9HoMwKhAtqPhmS5kmuyDArz8pNad19TOIs9RhTmxAvc";
 
+function parseProductImages(rawImageUrl: unknown, rawImages?: unknown): { imageUrl: string; images: string[] } {
+  const fromArray = Array.isArray(rawImages)
+    ? rawImages.filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+    : [];
+  if (fromArray.length > 0) {
+    const unique = Array.from(new Set(fromArray.map((u) => u.trim())));
+    return { imageUrl: unique[0], images: unique };
+  }
+  if (typeof rawImageUrl === "string") {
+    const trimmed = rawImageUrl.trim();
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          const unique = Array.from(
+            new Set(parsed.filter((u): u is string => typeof u === "string" && u.trim().length > 0).map((u) => u.trim()))
+          );
+          if (unique.length > 0) {
+            return { imageUrl: unique[0], images: unique };
+          }
+        }
+      } catch {}
+    }
+    if (trimmed) {
+      return { imageUrl: trimmed, images: [trimmed] };
+    }
+  }
+  return { imageUrl: "", images: [] };
+}
+
+function serializeProductImages(imageUrl?: unknown, images?: unknown): string {
+  const list: string[] = [];
+  if (typeof imageUrl === "string" && imageUrl.trim()) list.push(imageUrl.trim());
+  if (Array.isArray(images)) {
+    for (const img of images) {
+      if (typeof img === "string" && img.trim()) list.push(img.trim());
+    }
+  }
+  const unique = Array.from(new Set(list));
+  if (unique.length === 0) return "";
+  if (unique.length === 1) return unique[0];
+  return JSON.stringify(unique);
+}
+
 async function executeDirectSupabaseFallback<T>(
   urlStr: string,
   options: CustomFetchOptions = {}
@@ -912,7 +956,7 @@ async function executeDirectSupabaseFallback<T>(
               description: bodyData.description,
               price: bodyData.price,
               mrp: bodyData.mrp,
-              image_url: bodyData.imageUrl,
+              image_url: serializeProductImages(bodyData.imageUrl, bodyData.images),
               category_id: bodyData.categoryId && bodyData.categoryId !== 0 ? bodyData.categoryId : null,
               category_name: catName,
               additional_category_ids: JSON.stringify(additionalCatIds),
@@ -946,25 +990,29 @@ async function executeDirectSupabaseFallback<T>(
                 }).catch(() => {});
               }
 
-              const resultProd = {
-                id: Number(created.id),
-                name: created.name,
-                description: created.description,
-                price: Number(created.price),
-                mrp: created.mrp ? Number(created.mrp) : undefined,
-                imageUrl: created.image_url,
-                categoryId: Number(created.category_id),
-                categoryName: created.category_name,
-                additionalCategoryIds: createdAddIds.map(Number),
-                additionalCategoryNames: created.additional_category_names || [],
-                stock: Number(created.stock),
-                material: created.material,
-                size: created.size,
-                featured: Boolean(created.featured),
-                isVisible: Boolean(created.is_visible),
-                isNewArrival: Boolean(created.is_new_arrival),
-                createdAt: created.created_at
-              };
+              const resultProd = (() => {
+                const parsedImgs = parseProductImages(created.image_url, created.images);
+                return {
+                  id: Number(created.id),
+                  name: created.name,
+                  description: created.description,
+                  price: Number(created.price),
+                  mrp: created.mrp ? Number(created.mrp) : undefined,
+                  imageUrl: parsedImgs.imageUrl,
+                  images: parsedImgs.images,
+                  categoryId: Number(created.category_id),
+                  categoryName: created.category_name,
+                  additionalCategoryIds: createdAddIds.map(Number),
+                  additionalCategoryNames: created.additional_category_names || [],
+                  stock: Number(created.stock),
+                  material: created.material,
+                  size: created.size,
+                  featured: Boolean(created.featured),
+                  isVisible: Boolean(created.is_visible),
+                  isNewArrival: Boolean(created.is_new_arrival),
+                  createdAt: created.created_at
+                };
+              })();
               FALLBACK_PRODUCTS.unshift(resultProd);
               saveStoredProducts(FALLBACK_PRODUCTS);
               return resultProd as unknown as T;
@@ -1025,7 +1073,7 @@ async function executeDirectSupabaseFallback<T>(
               description: bodyData.description,
               price: bodyData.price,
               mrp: bodyData.mrp,
-              image_url: bodyData.imageUrl,
+              image_url: serializeProductImages(bodyData.imageUrl, bodyData.images),
               category_id: bodyData.categoryId && bodyData.categoryId !== 0 ? bodyData.categoryId : null,
               category_name: catName,
               additional_category_ids: JSON.stringify(additionalCatIds),
@@ -1051,25 +1099,29 @@ async function executeDirectSupabaseFallback<T>(
                   ? (Array.isArray(updated.additional_category_ids) ? updated.additional_category_ids : JSON.parse(updated.additional_category_ids))
                   : [];
 
-                const resultProd = {
-                  id: Number(updated.id),
-                  name: updated.name,
-                  description: updated.description,
-                  price: Number(updated.price),
-                  mrp: updated.mrp ? Number(updated.mrp) : undefined,
-                  imageUrl: updated.image_url,
-                  categoryId: Number(updated.category_id),
-                  categoryName: updated.category_name,
-                  additionalCategoryIds: updatedAddIds.map(Number),
-                  additionalCategoryNames: updated.additional_category_names || [],
-                  stock: Number(updated.stock),
-                  material: updated.material,
-                  size: updated.size,
-                  featured: Boolean(updated.featured),
-                  isVisible: Boolean(updated.is_visible),
-                  isNewArrival: Boolean(updated.is_new_arrival),
-                  createdAt: updated.created_at
-                };
+                const resultProd = (() => {
+                  const parsedImgs = parseProductImages(updated.image_url, updated.images);
+                  return {
+                    id: Number(updated.id),
+                    name: updated.name,
+                    description: updated.description,
+                    price: Number(updated.price),
+                    mrp: updated.mrp ? Number(updated.mrp) : undefined,
+                    imageUrl: parsedImgs.imageUrl,
+                    images: parsedImgs.images,
+                    categoryId: Number(updated.category_id),
+                    categoryName: updated.category_name,
+                    additionalCategoryIds: updatedAddIds.map(Number),
+                    additionalCategoryNames: updated.additional_category_names || [],
+                    stock: Number(updated.stock),
+                    material: updated.material,
+                    size: updated.size,
+                    featured: Boolean(updated.featured),
+                    isVisible: Boolean(updated.is_visible),
+                    isNewArrival: Boolean(updated.is_new_arrival),
+                    createdAt: updated.created_at
+                  };
+                })();
                 updateProductLocally(id, bodyData);
                 return resultProd as unknown as T;
               }
@@ -1197,13 +1249,15 @@ async function executeDirectSupabaseFallback<T>(
             const additionalIds = p.additional_category_ids
               ? (Array.isArray(p.additional_category_ids) ? p.additional_category_ids : JSON.parse(p.additional_category_ids))
               : [];
+            const parsedImgs = parseProductImages(p.image_url, p.images);
             return {
               id: Number(p.id),
               name: p.name,
               description: p.description,
               price: Number(p.price),
               mrp: p.mrp ? Number(p.mrp) : undefined,
-              imageUrl: p.image_url,
+              imageUrl: parsedImgs.imageUrl,
+              images: parsedImgs.images,
               categoryId: Number(p.category_id),
               categoryName: p.category_name,
               additionalCategoryIds: additionalIds.map(Number),
@@ -1270,13 +1324,15 @@ async function executeDirectSupabaseFallback<T>(
             const additionalIds = p.additional_category_ids
               ? (Array.isArray(p.additional_category_ids) ? p.additional_category_ids : JSON.parse(p.additional_category_ids))
               : [];
+            const parsedImgs = parseProductImages(p.image_url, p.images);
             return {
               id: Number(p.id),
               name: p.name,
               description: p.description,
               price: Number(p.price),
               mrp: p.mrp ? Number(p.mrp) : undefined,
-              imageUrl: p.image_url,
+              imageUrl: parsedImgs.imageUrl,
+              images: parsedImgs.images,
               categoryId: Number(p.category_id),
               categoryName: p.category_name,
               additionalCategoryIds: additionalIds.map(Number),
@@ -1311,23 +1367,27 @@ async function executeDirectSupabaseFallback<T>(
             method: "GET"
           });
           const prods = await prodRes.json();
-          return prods.map((p: any) => ({
-            id: Number(p.id),
-            name: p.name,
-            description: p.description,
-            price: Number(p.price),
-            mrp: p.mrp ? Number(p.mrp) : undefined,
-            imageUrl: p.image_url,
-            categoryId: Number(p.category_id),
-            categoryName: p.category_name,
-            stock: Number(p.stock),
-            material: p.material,
-            size: p.size,
-            featured: Boolean(p.featured),
-            isVisible: Boolean(p.is_visible),
-            isNewArrival: Boolean(p.is_new_arrival),
-            createdAt: p.created_at
-          })) as unknown as T;
+          return prods.map((p: any) => {
+            const parsedImgs = parseProductImages(p.image_url, p.images);
+            return {
+              id: Number(p.id),
+              name: p.name,
+              description: p.description,
+              price: Number(p.price),
+              mrp: p.mrp ? Number(p.mrp) : undefined,
+              imageUrl: parsedImgs.imageUrl,
+              images: parsedImgs.images,
+              categoryId: Number(p.category_id),
+              categoryName: p.category_name,
+              stock: Number(p.stock),
+              material: p.material,
+              size: p.size,
+              featured: Boolean(p.featured),
+              isVisible: Boolean(p.is_visible),
+              isNewArrival: Boolean(p.is_new_arrival),
+              createdAt: p.created_at
+            };
+          }) as unknown as T;
         } catch (err) {
           console.error("Direct Supabase load featured error:", err);
           return FALLBACK_PRODUCTS.filter(p => p.featured) as unknown as T;
@@ -1348,23 +1408,27 @@ async function executeDirectSupabaseFallback<T>(
           const prods = await prodRes.json();
           const cats = await catRes.json();
 
-          const mappedProds = prods.map((p: any) => ({
-            id: Number(p.id),
-            name: p.name,
-            description: p.description,
-            price: Number(p.price),
-            mrp: p.mrp ? Number(p.mrp) : undefined,
-            imageUrl: p.image_url,
-            categoryId: Number(p.category_id),
-            categoryName: p.category_name,
-            stock: Number(p.stock),
-            material: p.material,
-            size: p.size,
-            featured: Boolean(p.featured),
-            isVisible: Boolean(p.is_visible),
-            isNewArrival: Boolean(p.is_new_arrival),
-            createdAt: p.created_at
-          }));
+          const mappedProds = prods.map((p: any) => {
+            const parsedImgs = parseProductImages(p.image_url, p.images);
+            return {
+              id: Number(p.id),
+              name: p.name,
+              description: p.description,
+              price: Number(p.price),
+              mrp: p.mrp ? Number(p.mrp) : undefined,
+              imageUrl: parsedImgs.imageUrl,
+              images: parsedImgs.images,
+              categoryId: Number(p.category_id),
+              categoryName: p.category_name,
+              stock: Number(p.stock),
+              material: p.material,
+              size: p.size,
+              featured: Boolean(p.featured),
+              isVisible: Boolean(p.is_visible),
+              isNewArrival: Boolean(p.is_new_arrival),
+              createdAt: p.created_at
+            };
+          });
 
           return {
             totalProducts: mappedProds.length,
