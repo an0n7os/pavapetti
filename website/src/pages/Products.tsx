@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { motion } from "framer-motion";
-import { Search, SlidersHorizontal, X, Star } from "lucide-react";
-import { useLocation, useSearch } from "wouter";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Search, SlidersHorizontal, X, Star, ArrowUpRight } from "lucide-react";
+import { Link, useLocation, useSearch } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -66,17 +66,16 @@ export default function Products() {
     }
   });
 
-  const params = {
+  const baseParams = {
     ...(activeCategory ? { category: activeCategory } : {}),
-    ...(search ? { search } : {}),
     ...(featuredOnly ? { featured: featuredOnly } : {}),
   };
 
   const { data: products, isLoading, isSuccess } = useListProducts(
-    Object.keys(params).length > 0 ? params : undefined,
+    Object.keys(baseParams).length > 0 ? baseParams : undefined,
     {
       query: {
-        queryKey: getListProductsQueryKey(Object.keys(params).length > 0 ? params : undefined),
+        queryKey: getListProductsQueryKey(Object.keys(baseParams).length > 0 ? baseParams : undefined),
         placeholderData: () => {
           try {
             const cached = localStorage.getItem("cached-products");
@@ -88,10 +87,6 @@ export default function Products() {
                   (p.categoryName || "").trim().toLowerCase() === targetCat ||
                   (p.additionalCategoryNames && p.additionalCategoryNames.some((ac: string) => (ac || "").trim().toLowerCase() === targetCat))
                 );
-              }
-              if (search) {
-                const targetSearch = search.trim().toLowerCase();
-                parsed = parsed.filter((p: any) => (p.name || "").toLowerCase().includes(targetSearch));
               }
               if (featuredOnly) {
                 parsed = parsed.filter((p: any) => Boolean(p.featured));
@@ -106,10 +101,10 @@ export default function Products() {
   );
 
   useEffect(() => {
-    if (isSuccess && products && !activeCategory && !search && !featuredOnly) {
+    if (isSuccess && products && !activeCategory && !featuredOnly) {
       localStorage.setItem("cached-products", JSON.stringify(products));
     }
-  }, [products, isSuccess, activeCategory, search, featuredOnly]);
+  }, [products, isSuccess, activeCategory, featuredOnly]);
 
   useEffect(() => {
     if (isCategoriesSuccess && categories) {
@@ -117,23 +112,77 @@ export default function Products() {
     }
   }, [categories, isCategoriesSuccess]);
 
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(-1);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    setShowSuggestions(false);
     updateUrlFilters({ search: inputValue.trim() });
   };
 
   const clearFilters = () => {
     setInputValue("");
+    setShowSuggestions(false);
     setLocation("/products");
   };
 
-  const hasFilters = search || activeCategory || featuredOnly;
+  const liveQuery = inputValue.trim().toLowerCase();
+  const hasFilters = Boolean(liveQuery || search || activeCategory || featuredOnly);
 
-  // Always show newest additions first at the very top of the collection
+  // Filter products per-letter on every keystroke and show newest additions first
   const sortedProducts = useMemo(() => {
     const list = Array.isArray(products) ? products : [];
-    return [...list].sort((a: any, b: any) => (Number(b.id) || 0) - (Number(a.id) || 0));
-  }, [products]);
+    const filtered = !liveQuery
+      ? list
+      : list.filter((p: any) => {
+          const name = (p.name || "").toLowerCase();
+          const cat = (p.categoryName || "").toLowerCase();
+          const material = (p.material || "").toLowerCase();
+          const addCats = Array.isArray(p.additionalCategoryNames)
+            ? p.additionalCategoryNames.some((ac: string) => (ac || "").toLowerCase().includes(liveQuery))
+            : false;
+          return name.includes(liveQuery) || cat.includes(liveQuery) || material.includes(liveQuery) || addCats;
+        });
+
+    return [...filtered].sort((a: any, b: any) => {
+      if (liveQuery) {
+        const aStarts = (a.name || "").toLowerCase().startsWith(liveQuery) ? 1 : 0;
+        const bStarts = (b.name || "").toLowerCase().startsWith(liveQuery) ? 1 : 0;
+        if (aStarts !== bStarts) return bStarts - aStarts;
+      }
+      return (Number(b.id) || 0) - (Number(a.id) || 0);
+    });
+  }, [products, liveQuery]);
+
+  const suggestions = useMemo(() => {
+    if (!liveQuery) return [];
+    return sortedProducts.slice(0, 8);
+  }, [sortedProducts, liveQuery]);
+
+  const highlightMatch = (text: string, query: string) => {
+    if (!query) return text;
+    const idx = text.toLowerCase().indexOf(query);
+    if (idx === -1) return text;
+    return (
+      <>
+        {text.slice(0, idx)}
+        <span className="text-primary font-bold bg-primary/10 px-0.5 rounded">{text.slice(idx, idx + query.length)}</span>
+        {text.slice(idx + query.length)}
+      </>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -162,7 +211,7 @@ export default function Products() {
             <p className="text-muted-foreground/80 text-sm md:text-base font-light tracking-wide max-w-2xl mx-auto leading-relaxed">
               {isLoading ? "Loading collection..." : (
                 <>
-                  A handpicked collection of <strong className="text-foreground font-semibold">{products?.length ?? 0} authentic Kerala artifacts</strong>. 
+                  A handpicked collection of <strong className="text-foreground font-semibold">{sortedProducts.length} authentic Kerala artifacts</strong>. 
                   Each piece represents generations of master-craftsman devotion and ancient geometries.
                 </>
               )}
@@ -176,23 +225,126 @@ export default function Products() {
         <div className="flex flex-col gap-8 md:gap-12 mb-16">
           {/* Main Search Row */}
           <div className="flex flex-col lg:flex-row items-center gap-4 lg:gap-6 w-full">
-            <form onSubmit={handleSearch} className="relative flex-1 w-full group">
-              <Search size={16} className="absolute left-4 md:left-5 top-1/2 -translate-y-1/2 text-primary opacity-40 group-focus-within:opacity-80 transition-opacity" />
-              <input
-                placeholder="Search the archives..."
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                className="w-full bg-[#f9f7f4] border border-primary/5 group-hover:border-primary/10 rounded-2xl py-4 md:py-5 pl-12 md:pl-14 pr-24 md:pr-32 text-xs md:text-sm tracking-wide focus:border-primary/30 focus:ring-1 focus:ring-primary/10 transition-all outline-none shadow-sm"
-                data-testid="input-search"
-              />
-              <div className="absolute right-2 md:right-3 top-1/2 -translate-y-1/2">
-                <Magnetic>
-                  <Button type="submit" className="bg-primary text-primary-foreground text-[9px] md:text-[10px] font-black tracking-widest uppercase px-4 md:px-6 py-2 md:py-2.5 rounded-xl h-auto hover:bg-primary/90 transition-all">
-                    Search
-                  </Button>
-                </Magnetic>
-              </div>
-            </form>
+            <div ref={searchContainerRef} className="relative flex-1 w-full">
+              <form onSubmit={handleSearch} className="relative w-full group">
+                <Search size={16} className="absolute left-4 md:left-5 top-1/2 -translate-y-1/2 text-primary opacity-40 group-focus-within:opacity-80 transition-opacity" />
+                <input
+                  placeholder="Search the archives..."
+                  value={inputValue}
+                  onFocus={() => setShowSuggestions(true)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setInputValue(val);
+                    setShowSuggestions(true);
+                    setActiveSuggestionIdx(-1);
+                    if (!val.trim() && search) {
+                      updateUrlFilters({ search: "" });
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (!showSuggestions || suggestions.length === 0) return;
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setActiveSuggestionIdx((prev) => (prev + 1) % suggestions.length);
+                    } else if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setActiveSuggestionIdx((prev) => (prev <= 0 ? suggestions.length - 1 : prev - 1));
+                    } else if (e.key === "Escape") {
+                      setShowSuggestions(false);
+                    } else if (e.key === "Enter" && activeSuggestionIdx >= 0 && suggestions[activeSuggestionIdx]) {
+                      e.preventDefault();
+                      setShowSuggestions(false);
+                      setLocation(`/product/${suggestions[activeSuggestionIdx].id}`);
+                    }
+                  }}
+                  autoComplete="off"
+                  className="w-full bg-[#f9f7f4] border border-primary/5 group-hover:border-primary/10 rounded-2xl py-4 md:py-5 pl-12 md:pl-14 pr-28 md:pr-40 text-xs md:text-sm tracking-wide focus:border-primary/30 focus:ring-1 focus:ring-primary/10 transition-all outline-none shadow-sm"
+                  data-testid="input-search"
+                />
+                <div className="absolute right-2 md:right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                  {inputValue && (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => {
+                        setInputValue("");
+                        setShowSuggestions(false);
+                        setActiveSuggestionIdx(-1);
+                        if (search) updateUrlFilters({ search: "" });
+                      }}
+                      className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-black/5 transition-colors"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                  <Magnetic>
+                    <Button type="submit" className="bg-primary text-primary-foreground text-[9px] md:text-[10px] font-black tracking-widest uppercase px-4 md:px-6 py-2 md:py-2.5 rounded-xl h-auto hover:bg-primary/90 transition-all">
+                      Search
+                    </Button>
+                  </Magnetic>
+                </div>
+              </form>
+
+              {/* Live Typeahead Suggestions Dropdown */}
+              <AnimatePresence>
+                {showSuggestions && liveQuery.length > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 6 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute left-0 right-0 top-full mt-2 z-40 bg-white border border-primary/10 rounded-2xl shadow-2xl overflow-hidden max-h-[380px] overflow-y-auto"
+                    data-testid="search-suggestions"
+                  >
+                    {suggestions.length > 0 ? (
+                      <div className="divide-y divide-stone-100">
+                        <div className="px-4 py-2 bg-[#f9f7f4] flex items-center justify-between text-[10px] font-black tracking-[0.2em] uppercase text-muted-foreground">
+                          <span>Matching Artifacts ({sortedProducts.length})</span>
+                          <span>Click to view</span>
+                        </div>
+                        {suggestions.map((item: any, idx: number) => (
+                          <Link
+                            key={item.id}
+                            href={`/product/${item.id}`}
+                            onClick={() => setShowSuggestions(false)}
+                            className={`flex items-center gap-3.5 px-4 py-3 transition-colors ${
+                              idx === activeSuggestionIdx ? "bg-primary/8" : "hover:bg-[#f9f7f4]"
+                            }`}
+                          >
+                            <img
+                              src={item.imageUrl}
+                              alt={item.name}
+                              className="w-11 h-11 rounded-xl object-cover bg-stone-100 border border-stone-200/70 shrink-0"
+                              onError={(e) => {
+                                e.currentTarget.src = "/catalog/adiyogi-shiva-statue-black-gold.webp";
+                              }}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs sm:text-sm font-medium text-foreground truncate">
+                                {highlightMatch(item.name || "", liveQuery)}
+                              </p>
+                              <p className="text-[10px] font-bold tracking-wider uppercase text-muted-foreground truncate mt-0.5">
+                                {highlightMatch(item.categoryName || "Artifact", liveQuery)}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-xs font-bold text-primary">
+                                ₹{Number(item.price ?? 0).toLocaleString("en-IN")}
+                              </span>
+                              <ArrowUpRight size={14} className="text-muted-foreground/50" />
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="px-4 py-6 text-center text-xs text-muted-foreground">
+                        No products matching "<strong className="text-foreground">{inputValue}</strong>"
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
             <div className="flex items-center gap-4 shrink-0 w-full lg:w-auto justify-end">
               <Magnetic>
@@ -259,9 +411,9 @@ export default function Products() {
             animate={{ opacity: 1, y: 0 }}
             className="flex gap-2 flex-wrap mb-10"
           >
-            {search && (
+            {(liveQuery || search) && (
               <Badge variant="secondary" className="gap-2 rounded-full px-4 py-2 border border-primary/10 bg-primary/5 text-primary text-xs font-medium">
-                Search: <strong className="font-bold">"{search}"</strong>
+                Search: <strong className="font-bold">"{inputValue.trim() || search}"</strong>
               </Badge>
             )}
             {activeCategory && (
@@ -291,7 +443,7 @@ export default function Products() {
               </div>
             ))}
           </div>
-        ) : (Array.isArray(products) ? products : []).length === 0 ? (
+        ) : sortedProducts.length === 0 ? (
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
