@@ -1225,20 +1225,26 @@ async function executeDirectSupabaseFallback<T>(
         } catch (err) {
           console.error("Direct Supabase load products error:", err);
           let filtered = [...FALLBACK_PRODUCTS];
-          if (cat) filtered = filtered.filter(p => 
-            p.categoryName === cat || 
-            (p.additionalCategoryNames && p.additionalCategoryNames.includes(cat))
-          );
+          if (cat) {
+            const targetCat = cat.trim().toLowerCase();
+            filtered = filtered.filter(p => 
+              (p.categoryName || "").trim().toLowerCase() === targetCat || 
+              (p.additionalCategoryNames && p.additionalCategoryNames.some((ac: string) => (ac || "").trim().toLowerCase() === targetCat))
+            );
+          }
           if (search) filtered = filtered.filter(p => p.name.toLowerCase().includes(search.toLowerCase()));
           if (featured) filtered = filtered.filter(p => p.featured);
           return filtered as unknown as T;
         }
       } else {
         let filtered = [...FALLBACK_PRODUCTS];
-        if (cat) filtered = filtered.filter(p => 
-          p.categoryName === cat || 
-          (p.additionalCategoryNames && p.additionalCategoryNames.includes(cat))
-        );
+        if (cat) {
+          const targetCat = cat.trim().toLowerCase();
+          filtered = filtered.filter(p => 
+            (p.categoryName || "").trim().toLowerCase() === targetCat || 
+            (p.additionalCategoryNames && p.additionalCategoryNames.some((ac: string) => (ac || "").trim().toLowerCase() === targetCat))
+          );
+        }
         if (search) filtered = filtered.filter(p => p.name.toLowerCase().includes(search.toLowerCase()));
         if (featured) filtered = filtered.filter(p => p.featured);
         

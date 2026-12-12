@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Search, SlidersHorizontal, X, Star } from "lucide-react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,45 +12,46 @@ import Magnetic from "@/components/Magnetic";
 import { useListProducts, useListCategories, getListProductsQueryKey, getListCategoriesQueryKey } from "@workspace/api-client-react";
 
 export default function Products() {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
+  const searchString = useSearch();
 
-  const searchParams = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
-  const initialCategory = searchParams.get("category") ?? "";
-  const initialSearch = searchParams.get("search") ?? "";
-  const initialFeatured = searchParams.get("featured") === "true" ? true : undefined;
+  const urlParams = useMemo(() => new URLSearchParams(searchString), [searchString]);
+  const activeCategory = urlParams.get("category") ?? "";
+  const search = urlParams.get("search") ?? "";
+  const featuredOnly = urlParams.get("featured") === "true" ? true : undefined;
 
-  const [search, setSearch] = useState(initialSearch);
-  const [activeCategory, setActiveCategory] = useState(initialCategory);
-  const [featuredOnly, setFeaturedOnly] = useState<boolean | undefined>(initialFeatured);
-  const [inputValue, setInputValue] = useState(initialSearch);
+  const [inputValue, setInputValue] = useState(search);
 
-  // Sync state when URL location changes
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const category = params.get("category") ?? "";
-    const searchVal = params.get("search") ?? "";
-    const featured = params.get("featured") === "true" ? true : undefined;
+    setInputValue(search);
+  }, [search]);
 
-    setActiveCategory(category);
-    setSearch(searchVal);
-    setInputValue(searchVal);
-    setFeaturedOnly(featured);
-  }, [location]);
+  const updateUrlFilters = useCallback(
+    (next: { category?: string; search?: string; featured?: boolean | undefined }) => {
+      const nextParams = new URLSearchParams();
+      const catVal = next.category !== undefined ? next.category : activeCategory;
+      const searchVal = next.search !== undefined ? next.search : search;
+      const featVal = next.featured !== undefined ? next.featured : featuredOnly;
 
-  // Sync state changes back to the browser URL
-  useEffect(() => {
-    const params = new URLSearchParams();
-    if (activeCategory) params.set("category", activeCategory);
-    if (search) params.set("search", search);
-    if (featuredOnly) params.set("featured", "true");
+      if (catVal) nextParams.set("category", catVal);
+      if (searchVal) nextParams.set("search", searchVal);
+      if (featVal) nextParams.set("featured", "true");
 
-    const newSearch = params.toString();
-    const currentSearch = window.location.search.replace(/^\?/, "");
-    if (newSearch !== currentSearch) {
-      const newUrl = window.location.pathname + (newSearch ? `?${newSearch}` : "");
-      setLocation(newUrl);
-    }
-  }, [activeCategory, search, featuredOnly, setLocation]);
+      const qs = nextParams.toString();
+      setLocation(qs ? `/products?${qs}` : "/products");
+    },
+    [activeCategory, search, featuredOnly, setLocation]
+  );
+
+  const setActiveCategory = useCallback(
+    (category: string) => updateUrlFilters({ category }),
+    [updateUrlFilters]
+  );
+
+  const setFeaturedOnly = useCallback(
+    (featured: boolean | undefined) => updateUrlFilters({ featured }),
+    [updateUrlFilters]
+  );
 
   const { data: categories, isSuccess: isCategoriesSuccess } = useListCategories({
     query: {
@@ -80,13 +81,20 @@ export default function Products() {
           try {
             const cached = localStorage.getItem("cached-products");
             if (cached) {
-              const parsed = JSON.parse(cached);
+              let parsed = JSON.parse(cached);
               if (activeCategory) {
                 const targetCat = activeCategory.trim().toLowerCase();
-                return parsed.filter((p: any) => 
-                  (p.categoryName || "").trim().toLowerCase() === targetCat || 
-                  (p.additionalCategoryNames && p.additionalCategoryNames.some((ac: string) => ac.trim().toLowerCase() === targetCat))
+                parsed = parsed.filter((p: any) =>
+                  (p.categoryName || "").trim().toLowerCase() === targetCat ||
+                  (p.additionalCategoryNames && p.additionalCategoryNames.some((ac: string) => (ac || "").trim().toLowerCase() === targetCat))
                 );
+              }
+              if (search) {
+                const targetSearch = search.trim().toLowerCase();
+                parsed = parsed.filter((p: any) => (p.name || "").toLowerCase().includes(targetSearch));
+              }
+              if (featuredOnly) {
+                parsed = parsed.filter((p: any) => Boolean(p.featured));
               }
               return parsed;
             }
@@ -111,15 +119,12 @@ export default function Products() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setSearch(inputValue);
+    updateUrlFilters({ search: inputValue.trim() });
   };
 
   const clearFilters = () => {
-    setSearch("");
     setInputValue("");
-    setActiveCategory("");
-    setFeaturedOnly(undefined);
-    setLocation(window.location.pathname);
+    setLocation("/products");
   };
 
   const hasFilters = search || activeCategory || featuredOnly;
