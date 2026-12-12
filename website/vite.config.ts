@@ -15,6 +15,9 @@ export default defineConfig({
       },
     },
   },
+  optimizeDeps: {
+    exclude: ["@workspace/api-client-react"],
+  },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
