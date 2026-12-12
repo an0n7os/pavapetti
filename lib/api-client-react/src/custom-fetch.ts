@@ -1362,7 +1362,7 @@ async function executeDirectSupabaseFallback<T>(
     if (cleanUrl === "/api/dashboard/featured") {
       if (supabaseUrl && supabaseKey) {
         try {
-          const prodRes = await fetch(`${supabaseUrl}/rest/v1/products?featured=eq.true&order=id.desc`, {
+          const prodRes = await fetch(`${supabaseUrl}/rest/v1/products?featured=eq.true&is_visible=eq.true&order=id.desc`, {
             headers: getSupabaseHeaders(),
             method: "GET"
           });
@@ -1390,10 +1390,10 @@ async function executeDirectSupabaseFallback<T>(
           }) as unknown as T;
         } catch (err) {
           console.error("Direct Supabase load featured error:", err);
-          return FALLBACK_PRODUCTS.filter(p => p.featured) as unknown as T;
+          return FALLBACK_PRODUCTS.filter(p => p.featured && p.isVisible !== false) as unknown as T;
         }
       } else {
-        return FALLBACK_PRODUCTS.filter(p => p.featured) as unknown as T;
+        return FALLBACK_PRODUCTS.filter(p => p.featured && p.isVisible !== false) as unknown as T;
       }
     }
     

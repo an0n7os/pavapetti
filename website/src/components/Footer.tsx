@@ -59,27 +59,27 @@ export default function Footer() {
               ))}
             </div>
 
-            <div className="space-y-4 text-xs tracking-widest uppercase font-bold text-white/50">
+            <div className="space-y-4 text-xs tracking-widest uppercase font-bold text-white/70">
               <a href="tel:+919292016901" className="flex items-center gap-4 hover:text-primary transition-colors duration-300 group">
-                <Phone size={13} className="text-primary group-hover:scale-110 transition-transform" />
+                <Phone size={14} className="text-primary shrink-0 group-hover:scale-110 transition-transform" />
                 +91 92920 16901
               </a>
               <a href="tel:+919544816900" className="flex items-center gap-4 hover:text-primary transition-colors duration-300 group">
-                <Phone size={13} className="text-primary group-hover:scale-110 transition-transform" />
+                <Phone size={14} className="text-primary shrink-0 group-hover:scale-110 transition-transform" />
                 +91 95448 16900
               </a>
               <a href="mailto:curator@pavapetti.com" className="flex items-center gap-4 hover:text-primary transition-colors duration-300 group">
-                <Mail size={13} className="text-primary group-hover:scale-110 transition-transform" />
+                <Mail size={14} className="text-primary shrink-0 group-hover:scale-110 transition-transform" />
                 curator@pavapetti.com
               </a>
               <a 
                 href="https://maps.google.com/?q=Vallathol+Museum+Cheruthuruthy+Thrissur+Kerala" 
                 target="_blank" 
                 rel="noreferrer"
-                className="flex items-center gap-4 hover:text-primary transition-colors duration-300 group"
+                className="flex items-start gap-4 hover:text-primary transition-colors duration-300 group"
               >
-                <MapPin size={13} className="text-primary group-hover:scale-110 transition-transform" />
-                Pavapetti Heritage Artifacts, Near Vallathol Museum, Cheruthuruthy, Thrissur, Kerala
+                <MapPin size={14} className="text-primary shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                <span>Pavapetti Heritage Artifacts, Near Vallathol Museum, Cheruthuruthy, Thrissur, Kerala</span>
               </a>
             </div>
           </div>
@@ -87,7 +87,7 @@ export default function Footer() {
           {/* Quick links Column */}
           <div className="lg:col-span-1">
             <h4 className="font-serif text-lg font-light mb-8 text-primary tracking-widest uppercase">The Archive</h4>
-            <ul className="space-y-3.5 text-[11px] font-black tracking-[0.25em] uppercase text-white/40">
+            <ul className="space-y-3.5 text-[11px] font-black tracking-[0.25em] uppercase text-white/65">
               {[
                 { href: "/products", label: "All Artifacts" },
                 { href: "/art-forms", label: "Art Forms" },
@@ -108,7 +108,7 @@ export default function Footer() {
           {/* Governance & Policies Column */}
           <div className="lg:col-span-1">
             <h4 className="font-serif text-lg font-light mb-8 text-primary tracking-widest uppercase">Governance</h4>
-            <ul className="space-y-3.5 text-[11px] font-black tracking-[0.25em] uppercase text-white/40">
+            <ul className="space-y-3.5 text-[11px] font-black tracking-[0.25em] uppercase text-white/65">
               {[
                 { href: "/terms", label: "Terms & Conditions" },
                 { href: "/privacy", label: "Privacy Policy" },

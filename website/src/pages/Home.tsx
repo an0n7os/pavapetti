@@ -205,8 +205,8 @@ export default function Home() {
       <Navbar />
 
       <section className="relative min-h-[50vh] md:min-h-[55vh] flex items-center overflow-hidden bg-[#0a0a0a]">
-        {/* Editorial Side Text — Integrated closer for better visual connection */}
-        <div className="absolute left-20 top-1/2 -translate-y-1/2 z-30 hidden lg:flex flex-col items-center gap-24">
+        {/* Editorial Side Text — Integrated cleanly on wide screens without overlapping CTA */}
+        <div className="absolute left-6 xl:left-10 top-1/2 -translate-y-1/2 z-30 hidden xl:flex flex-col items-center gap-24 pointer-events-none">
           <span className="text-[9px] font-black tracking-[1.2em] uppercase text-white/30 hover:text-white/80 transition-all duration-700 cursor-default rotate-180" style={{ writingMode: 'vertical-rl' }}>Editorial Edition</span>
           <div className="w-[1px] h-32 bg-gradient-to-b from-transparent via-primary/30 to-transparent" />
           <span className="text-[9px] font-black tracking-[1.2em] uppercase text-white/30 hover:text-white/80 transition-all duration-700 cursor-default rotate-180" style={{ writingMode: 'vertical-rl' }}>Vol. MMXXVI</span>
@@ -434,7 +434,7 @@ export default function Home() {
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-8">
-            {(Array.isArray(featured) ? featured : []).map((product: any, i: number) => (
+            {(Array.isArray(featured) ? featured : []).filter((p: any) => p.isVisible !== false).map((product: any, i: number) => (
               <ProductCard key={product.id} product={product} index={i} />
             ))}
           </div>

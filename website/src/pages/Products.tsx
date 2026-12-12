@@ -141,9 +141,9 @@ export default function Products() {
   const liveQuery = inputValue.trim().toLowerCase();
   const hasFilters = Boolean(liveQuery || search || activeCategory || featuredOnly);
 
-  // Filter products per-letter on every keystroke and show newest additions first
+  // Filter out hidden products, filter per-letter on every keystroke, and show newest additions first
   const sortedProducts = useMemo(() => {
-    const list = Array.isArray(products) ? products : [];
+    const list = (Array.isArray(products) ? products : []).filter((p: any) => p.isVisible !== false);
     const filtered = !liveQuery
       ? list
       : list.filter((p: any) => {

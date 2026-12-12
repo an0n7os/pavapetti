@@ -92,7 +92,7 @@ export default function ProductDetail() {
     product?.categoryName ? { category: product.categoryName } : undefined,
     { query: { enabled: !!product?.categoryName } as any }
   );
-  const related = (allCategoryProducts ?? []).filter((p: any) => p.id !== id).slice(0, 4);
+  const related = (allCategoryProducts ?? []).filter((p: any) => p.id !== id && p.isVisible !== false).slice(0, 4);
 
   // Sticky CTA visibility on scroll
   const ctaRef = useRef<HTMLDivElement>(null);
@@ -574,12 +574,14 @@ _Hi Pavapetti, please let me know the final amount including parcel weight-based
               {/* Stock status indicator */}
               <div className="pt-2.5 border-t border-stone-200/80 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className={`w-2.5 h-2.5 rounded-full ${product.stock > 0 ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
                   <span className="font-semibold text-stone-800">
                     {product.stock > 0 ? `In Stock (${product.stock} units available)` : "Currently Sold Out"}
                   </span>
                 </div>
-                <span className="text-[11px] text-stone-500 font-medium">Dispatches in 24 hours</span>
+                {product.stock > 0 && (
+                  <span className="text-[11px] text-stone-500 font-medium">Dispatches in 24 hours</span>
+                )}
               </div>
             </div>
 
@@ -700,7 +702,7 @@ _Hi Pavapetti, please let me know the final amount including parcel weight-based
                   <input
                     type="text"
                     maxLength={6}
-                    placeholder="Enter 6-digit Pincode (e.g. 682001)"
+                    placeholder="Enter 6-digit Pincode"
                     value={pincode}
                     onChange={(e) => {
                       const val = e.target.value.replace(/\D/g, "");

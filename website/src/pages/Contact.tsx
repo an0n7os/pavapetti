@@ -101,8 +101,8 @@ export default function Contact() {
                     <a href="tel:+919544816900" className="block text-foreground hover:text-primary font-medium text-sm transition-colors">
                       +91 95448 16900 (Gallery Desk)
                     </a>
-                    <a href="tel:+91965816900" className="block text-foreground hover:text-primary font-medium text-sm transition-colors">
-                      +91 96581 6900 (Art Forms Desk)
+                    <a href="tel:+919645816900" className="block text-foreground hover:text-primary font-medium text-sm transition-colors">
+                      +91 96458 16900 (Art Forms Desk)
                     </a>
                   </div>
                 </div>

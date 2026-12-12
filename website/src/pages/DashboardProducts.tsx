@@ -291,6 +291,50 @@ export default function DashboardProducts() {
     }
   };
 
+  const handleToggleVisibility = (product: any) => {
+    const nextVisible = product.isVisible === false;
+    const rawAddIds = product.additionalCategoryIds ?? product.additional_category_ids;
+    const parsedAddIds = Array.isArray(rawAddIds)
+      ? rawAddIds.map(Number)
+      : typeof rawAddIds === "string"
+        ? (() => { try { return JSON.parse(rawAddIds).map(Number); } catch { return []; } })()
+        : [];
+    const allImages = Array.from(
+      new Set([product.imageUrl, ...(product.images || [])].filter((img): img is string => Boolean(img && img.trim() && !img.startsWith("data:"))))
+    );
+
+    updateProduct.mutate(
+      {
+        id: product.id,
+        data: {
+          name: product.name,
+          description: product.description || "",
+          price: Number(product.price) || 0,
+          mrp: product.mrp !== undefined && product.mrp !== null ? Number(product.mrp) : undefined,
+          imageUrl: allImages[0] || "",
+          images: allImages,
+          categoryId: Number(product.categoryId) || 1,
+          additionalCategoryIds: parsedAddIds,
+          stock: Number(product.stock) || 0,
+          featured: Boolean(product.featured),
+          isVisible: nextVisible,
+          isNewArrival: Boolean(product.isNewArrival),
+          material: product.material || "",
+          size: product.size || "",
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({ title: nextVisible ? "✅ Product is now visible on store" : "🙈 Product hidden from store" });
+          invalidate();
+        },
+        onError: (err: any) => {
+          toast({ title: "Failed to update visibility", description: err?.message || "Please try again", variant: "destructive" });
+        },
+      }
+    );
+  };
+
   const handleDelete = () => {
     if (deleteId == null) return;
     deleteProduct.mutate(
@@ -975,6 +1019,18 @@ export default function DashboardProducts() {
                             <Button
                               size="sm"
                               variant="ghost"
+                              onClick={() => handleToggleVisibility(product)}
+                              disabled={updateProduct.isPending}
+                              aria-label={product.isVisible === false ? `Show ${product.name}` : `Hide ${product.name}`}
+                              className={`h-11 w-11 p-0 rounded-md ${product.isVisible === false ? "text-stone-400 hover:text-green-700 hover:bg-green-50" : "text-green-700 hover:text-stone-700 hover:bg-stone-100"}`}
+                              title={product.isVisible === false ? "Show on store" : "Hide from store"}
+                              data-testid={`button-toggle-visibility-${product.id}`}
+                            >
+                              {product.isVisible === false ? <EyeOff size={14} /> : <Eye size={14} />}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
                               onClick={() => openEdit(product)}
                               aria-label={`Edit ${product.name}`}
                               className="h-11 w-11 p-0 rounded-md text-stone-500 hover:text-stone-900 hover:bg-stone-100"
@@ -1040,6 +1096,17 @@ export default function DashboardProducts() {
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleToggleVisibility(product)}
+                        disabled={updateProduct.isPending}
+                        aria-label={product.isVisible === false ? `Show ${product.name}` : `Hide ${product.name}`}
+                        className={`h-10 w-10 p-0 rounded-xl active:scale-95 transition-all ${product.isVisible === false ? "text-stone-400 hover:bg-green-50" : "text-green-700 hover:bg-stone-100"}`}
+                        data-testid={`button-mobile-visibility-${product.id}`}
+                      >
+                        {product.isVisible === false ? <EyeOff size={15} /> : <Eye size={15} />}
+                      </Button>
                       <Button
                         size="sm"
                         variant="ghost"
