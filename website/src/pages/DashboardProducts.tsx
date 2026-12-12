@@ -646,7 +646,7 @@ export default function DashboardProducts() {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <input type="file" id="main-image-input" className="hidden" accept="image/*" onChange={(e) => handleImageUpload(e, true)} />
+                        <input type="file" id="main-image-input" multiple className="hidden" accept="image/*" onChange={(e) => handleImageUpload(e, true)} />
                         <Button
                           type="button"
                           size="sm"

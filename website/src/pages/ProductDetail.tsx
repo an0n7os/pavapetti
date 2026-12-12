@@ -435,11 +435,42 @@ _Hi Pavapetti, please let me know the final amount including parcel weight-based
                   )}
                 </div>
 
+                {/* Multi-image Carousel Controls & Counter */}
+                {images.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handlePrevImage();
+                      }}
+                      aria-label="Previous image"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-stone-800 shadow-md border border-stone-200/80 flex items-center justify-center transition-all hover:scale-105 active:scale-95 z-10"
+                    >
+                      <ChevronLeft size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleNextImage();
+                      }}
+                      aria-label="Next image"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-stone-800 shadow-md border border-stone-200/80 flex items-center justify-center transition-all hover:scale-105 active:scale-95 z-10"
+                    >
+                      <ChevronRight size={18} />
+                    </button>
+                    <div className="absolute bottom-4 left-4 bg-black/70 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-1 rounded-lg pointer-events-none z-10">
+                      {Math.max(1, images.indexOf(selectedImage || "") + 1)} / {images.length}
+                    </div>
+                  </>
+                )}
+
                 {/* Lightbox Trigger Hint */}
                 <button
                   type="button"
                   onClick={() => setIsLightboxOpen(true)}
-                  className="absolute bottom-4 right-4 bg-white/90 hover:bg-white text-stone-800 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm border border-stone-200 backdrop-blur-xs flex items-center gap-1.5 transition-all"
+                  className="absolute bottom-4 right-4 bg-white/90 hover:bg-white text-stone-800 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm border border-stone-200 backdrop-blur-xs flex items-center gap-1.5 transition-all z-10"
                 >
                   <span>Click to Zoom</span>
                 </button>
