@@ -674,10 +674,10 @@ export default function DashboardProducts() {
                       </div>
                     </div>
 
-                    {/* Image Thumbnails Strip */}
-                    <div className="flex items-center gap-2 overflow-x-auto py-1">
-                      {form.imageUrl && (
-                        <div className="relative group w-14 h-14 rounded-lg overflow-hidden border-2 border-primary/40 shrink-0 shadow-xs">
+                    {/* Image Thumbnails Strip: 1 Main + 3 Small Gallery Slots */}
+                    <div className="flex items-center gap-2.5 overflow-x-auto py-1">
+                      {form.imageUrl ? (
+                        <div className="relative group w-16 h-16 rounded-xl overflow-hidden border-2 border-primary/50 shrink-0 shadow-xs">
                           <img src={form.imageUrl} alt="Main" className="w-full h-full object-cover" />
                           <span className="absolute bottom-0 inset-x-0 bg-primary/90 text-[8px] font-bold text-white text-center py-0.5 uppercase tracking-wider">
                             Main
@@ -688,34 +688,62 @@ export default function DashboardProducts() {
                               const remaining = (form.images || []).filter((img) => img && img !== form.imageUrl);
                               setForm({ ...form, imageUrl: remaining[0] || "", images: remaining });
                             }}
-                            className="absolute top-1 right-1 w-4 h-4 bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="absolute top-1 right-1 w-4 h-4 bg-red-600 text-white rounded-full flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
                             title="Remove main image"
                           >
                             <X size={10} />
                           </button>
                         </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => document.getElementById("main-image-input")?.click()}
+                          className="w-16 h-16 rounded-xl border border-dashed border-primary/40 bg-white hover:bg-primary/5 flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold text-primary shrink-0 transition-colors"
+                        >
+                          <Upload size={13} />
+                          <span>Main</span>
+                        </button>
                       )}
 
-                      {Array.from(new Set((form.images || []).filter((img) => img && !img.startsWith("data:") && img !== form.imageUrl)))
-                        .map((img, idx) => (
-                          <div key={img} className="relative group w-14 h-14 rounded-lg overflow-hidden border border-stone-200 shrink-0 shadow-xs">
-                            <img src={img} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
+                      {(() => {
+                        const extras = Array.from(
+                          new Set((form.images || []).filter((img) => img && !img.startsWith("data:") && img !== form.imageUrl))
+                        );
+                        const slotCount = Math.max(3, extras.length);
+                        return Array.from({ length: slotCount }).map((_, idx) => {
+                          const img = extras[idx];
+                          if (img) {
+                            return (
+                              <div key={img} className="relative group w-16 h-16 rounded-xl overflow-hidden border border-stone-200 shrink-0 shadow-xs">
+                                <img src={img} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
+                                <span className="absolute bottom-0 inset-x-0 bg-black/55 text-[8px] font-semibold text-white text-center py-0.5">
+                                  #{idx + 2}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setForm({ ...form, images: (form.images || []).filter((item) => item !== img) })}
+                                  className="absolute top-1 right-1 w-4 h-4 bg-red-600 text-white rounded-full flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                                  title="Remove image"
+                                >
+                                  <X size={10} />
+                                </button>
+                              </div>
+                            );
+                          }
+                          return (
                             <button
+                              key={`empty-slot-${idx}`}
                               type="button"
-                              onClick={() => setForm({ ...form, images: (form.images || []).filter((item) => item !== img) })}
-                              className="absolute top-1 right-1 w-4 h-4 bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                              title="Remove image"
+                              disabled={uploadingExtra}
+                              onClick={() => document.getElementById("gallery-image-input")?.click()}
+                              className="w-16 h-16 rounded-xl border border-dashed border-stone-300 bg-white/70 hover:bg-white hover:border-primary/40 flex flex-col items-center justify-center gap-0.5 text-[9px] font-medium text-muted-foreground shrink-0 transition-colors"
                             >
-                              <X size={10} />
+                              <Plus size={12} />
+                              <span>Photo {idx + 2}</span>
                             </button>
-                          </div>
-                        ))}
-
-                      {!form.imageUrl && (form.images || []).length === 0 && (
-                        <div className="h-14 w-full flex items-center justify-center border border-dashed border-stone-300 rounded-lg text-[11px] text-muted-foreground/60 italic">
-                          No image uploaded yet
-                        </div>
-                      )}
+                          );
+                        });
+                      })()}
                     </div>
                   </div>
 
