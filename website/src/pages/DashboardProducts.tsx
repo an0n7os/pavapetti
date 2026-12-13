@@ -219,9 +219,18 @@ export default function DashboardProducts() {
       ? Number(form.categoryId)
       : (categories && categories.length > 0 ? Number(categories[0].id) : 1);
 
+    if (uploadingMain || uploadingExtra) {
+      toast({ title: "Images are still uploading", description: "Please wait a moment for image upload to finish.", variant: "destructive" });
+      return;
+    }
+
     const allImages = Array.from(
-      new Set([form.imageUrl, ...(form.images || [])].filter((img): img is string => Boolean(img && img.trim() && !img.startsWith("data:"))))
+      new Set([form.imageUrl, ...(form.images || [])].filter((img): img is string => Boolean(img && img.trim())))
     );
+    if (allImages.length === 0) {
+      toast({ title: "Product image is required", description: "Please upload at least one product image before saving.", variant: "destructive" });
+      return;
+    }
 
     const sanitizedForm = {
       ...form,
@@ -850,11 +859,16 @@ export default function DashboardProducts() {
                   </Button>
                   <Button
                     type="submit"
-                    disabled={isPending}
+                    disabled={isPending || uploadingMain || uploadingExtra}
                     className="h-10 px-5 sm:px-6 text-xs font-bold rounded-xl bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/20 flex items-center gap-2"
                     data-testid="button-submit-product"
                   >
-                    {isPending ? (
+                    {uploadingMain || uploadingExtra ? (
+                      <span className="flex items-center gap-1.5">
+                        <svg className="animate-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10" strokeOpacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/></svg>
+                        Uploading...
+                      </span>
+                    ) : isPending ? (
                       <span className="flex items-center gap-1.5">
                         <svg className="animate-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10" strokeOpacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/></svg>
                         Saving...

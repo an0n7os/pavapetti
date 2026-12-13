@@ -54,16 +54,14 @@ export default function ProductCard({ product, index = 0 }: ProductCardProps) {
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(var(--primary-rgb),0.03),transparent)] opacity-0 group-hover:opacity-100 transition-opacity duration-1000" />
             
             <motion.img
-              src={product.imageUrl}
+              src={product.imageUrl || "/hero-brass-v2.webp"}
               alt={product.name}
               loading="lazy"
               decoding="async"
-              onLoad={(e) => (e.currentTarget.style.opacity = "1")}
               onError={(e) => {
-                e.currentTarget.src = "https://images.unsplash.com/photo-1582234372483-42174d568bc5?auto=format&fit=crop&q=80&w=800"; // Fallback: Kerala boat/culture
-                e.currentTarget.style.opacity = "1";
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = "/hero-brass-v2.webp";
               }}
-              style={{ opacity: 0 }}
               className="h-full w-full object-cover transition-all duration-700 ease-out group-hover:scale-110"
             />
 

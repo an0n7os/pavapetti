@@ -21,13 +21,14 @@ export async function uploadImageToStorage(
   const compressed = await compressImage(file, maxWidth, quality);
   const blob = await fetch(compressed).then((r) => r.blob());
 
-  // Generate a unique filename: timestamp + sanitized original name
+  // Generate a unique filename: timestamp + random suffix + sanitized original name
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
   const safeName = file.name
     .replace(/[^a-z0-9]/gi, "-")
     .toLowerCase()
     .slice(0, 40);
-  const filename = `${Date.now()}-${safeName}.${ext}`;
+  const uniqueSuffix = Math.random().toString(36).slice(2, 7);
+  const filename = `${Date.now()}-${uniqueSuffix}-${safeName}.${ext}`;
 
   // 2. Upload to Supabase Storage
   try {

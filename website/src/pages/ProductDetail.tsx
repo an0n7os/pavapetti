@@ -404,8 +404,8 @@ _Hi Pavapetti, please let me know the final amount including parcel weight-based
               <div className="relative aspect-square rounded-2xl sm:rounded-3xl overflow-hidden bg-[#faf7f2] border border-stone-200/80 shadow-md group">
                 <AnimatePresence mode="wait">
                   <motion.img
-                    key={selectedImage || product.imageUrl}
-                    src={selectedImage || product.imageUrl}
+                    key={selectedImage || product.imageUrl || "fallback"}
+                    src={selectedImage || product.imageUrl || "/hero-brass-v2.webp"}
                     alt={product.name}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
